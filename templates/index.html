@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8">
+  <title>Forex Signal Bot + Pocket Option</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { margin:0; display:grid; grid-template-columns:40% 60%; height:100vh; font-family:Arial,sans-serif; }
+    .signals { padding:20px; background:#f7f9fc; overflow-y:auto; }
+    .pocket { border-left:2px solid #ddd; height:100%; }
+    iframe { width:100%; height:100%; border:none; }
+    .signal-box { text-align:center; padding:15px; margin:20px 0; border-radius:10px; font-size:1.5em; font-weight:bold; }
+    .signal-buy { background:#e0f9e0; color:#0b8a0b; }
+    .signal-sell { background:#ffe0e0; color:#c00000; }
+    .signal-none { background:#f0f0f0; color:#666; }
+  </style>
+</head>
+<body>
+  <div class="signals">
+    <h2>📊 Forex Signal Bot</h2>
+    <label>Актив: </label>
+    <select id="assetSelect">
+      {% for a in assets %}<option value="{{a}}">{{a}}</option>{% endfor %}
+    </select>
+    <div id="signalBox" class="signal-box signal-none">Зареждане...</div>
+    <h3>История на сигналите</h3>
+    <ul id="history"></ul>
+    <canvas id="chart" height="120"></canvas>
+  </div>
+  <div class="pocket">
+    <iframe src="https://pocketoption.com"></iframe>
+  </div>
+
+  <script>
+    let chart;
+    async function loadData() {
+      const asset = document.getElementById("assetSelect").value;
+      const res = await fetch(`/api/signal?asset=${asset}`);
+      const data = await res.json();
+      const box = document.getElementById("signalBox");
+      box.textContent = data.signal;
+      box.className = "signal-box " +
+        (data.signal === "BUY" ? "signal-buy" :
+         data.signal === "SELL" ? "signal-sell" : "signal-none");
+      const historyEl = document.getElementById("history");
+      historyEl.innerHTML = "";
+      data.history.forEach(item => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        historyEl.appendChild(li);
+      });
+      const labels = data.chart.labels;
+      const close = data.chart.close;
+      const ema5 = data.chart.ema5;
+      const ema20 = data.chart.ema20;
+      if (!chart) {
+        const ctx = document.getElementById("chart").getContext("2d");
+        chart = new Chart(ctx, {
+          type: "line",
+          data: { labels: labels, datasets: [
+            { label:"Close", data:close, borderColor:"black", fill:false },
+            { label:"EMA5", data:ema5, borderColor:"green", fill:false },
+            { label:"EMA20", data:ema20, borderColor:"red", fill:false }
+          ] },
+          options:{ responsive:true, scales:{ x:{ display:false } } }
+        });
+      } else {
+        chart.data.labels = labels;
+        chart.data.datasets[0].data = close;
+        chart.data.datasets[1].data = ema5;
+        chart.data.datasets[2].data = ema20;
+        chart.update();
+      }
+    }
+    setInterval(loadData, 5000);
+    loadData();
+  </script>
+</body>
+</html>
